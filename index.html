@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amanecer en Chorrillos — para Jenifer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;1,300;1,400&family=Tenor+Sans&display=swap" rel="stylesheet">
+<style>
+:root {
+  --night-sky-top: #01020f;
+  --night-sky-bot: #0c1832;
+  --sea-deep: #061428;
+  --sea-mid:  #0a2a52;
+  --sea-light:#1b4880;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--night-sky-top); }
+
+#pantalla-inicial {
+  position: fixed; inset: 0; z-index: 999;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1.8rem;
+  background: #01020f;
+}
+.pi-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(2rem, 6vw, 4.5rem);
+  font-style: italic; font-weight: 300; color: #fff;
+  text-align: center; line-height: 1.2;
+  opacity: 0; animation: fadeUp 1.4s ease forwards 0.3s;
+}
+.pi-sub {
+  font-family: 'Tenor Sans', sans-serif;
+  font-size: clamp(0.65rem, 1.4vw, 0.9rem);
+  letter-spacing: 0.35em; text-transform: uppercase;
+  color: #f9d87a; opacity: 0;
+  animation: fadeUp 1.4s ease forwards 0.9s;
+}
+#btn-inicio {
+  font-family: 'Tenor Sans', sans-serif;
+  font-size: clamp(0.75rem, 1.6vw, 1rem);
+  letter-spacing: 0.3em; text-transform: uppercase;
+  padding: 0.9em 2.8em; background: transparent; color: #f9d87a;
+  border: 1px solid #f9d87a; border-radius: 50px; cursor: pointer;
+  position: relative; overflow: hidden;
+  transition: color 0.35s, box-shadow 0.35s;
+  opacity: 0; animation: fadeUp 1.4s ease forwards 1.5s;
+}
+#btn-inicio::before {
+  content: ''; position: absolute; inset: 0; background: #f9d87a;
+  transform: scaleX(0); transform-origin: left;
+  transition: transform 0.4s ease; z-index: -1;
+}
+#btn-inicio:hover { color: #01020f; box-shadow: 0 0 28px rgba(249,216,122,0.5); }
+#btn-inicio:hover::before { transform: scaleX(1); }
+@keyframes fadeUp {
+  from { opacity:0; transform: translateY(16px); }
+  to   { opacity:1; transform: translateY(0); }
+}
+
+#fade-overlay {
+  position: fixed; inset: 0; z-index: 500; background: #01020f;
+  opacity: 0; pointer-events: none; transition: opacity 0.8s ease;
+}
+
+#scene {
+  display: none; position: relative; width: 100vw; height: 100vh; overflow: hidden;
+}
+#sky { position: absolute; inset: 0; z-index: 1; }
+#canvas-bg { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+#horizon-glow {
+  position: absolute; bottom: 38%; left: 0; width: 100%; height: 22%;
+  z-index: 3; pointer-events: none;
+}
+#cliffs { position: absolute; bottom: 32%; left: 0; width: 100%; z-index: 7; pointer-events: none; }
+#cliff-svg { width: 100%; height: auto; display: block; }
+#malecon { position: absolute; z-index: 8; bottom: 32%; left: 0; width: 100%; height: 6px; background: #1e2830; pointer-events: none; }
+#sea-wrapper { position: absolute; bottom: 0; left: 0; width: 100%; height: 33%; z-index: 6; overflow: hidden; }
+#sea-base { position: absolute; inset: 0; }
+#sun-reflection {
+  position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 3px; height: 100%; filter: blur(10px); pointer-events: none; z-index: 2;
+}
+#canvas-waves { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+#beach { position: absolute; bottom: 0; left: 0; width: 100%; height: 6%; z-index: 10; background: linear-gradient(to top, #b8946a, #c9a97b); pointer-events: none; }
+
+.boat {
+  position: absolute; z-index: 11; bottom: 33%; pointer-events: none;
+  animation: boatFloat var(--bd) ease-in-out infinite alternate, sailBoat linear var(--bs) infinite;
+}
+@keyframes boatFloat { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-5px) rotate(1deg); } }
+@keyframes sailBoat { from { left: 105%; } to { left: -15%; } }
+
+.gaviota {
+  position: absolute; z-index: 12; pointer-events: none;
+  font-size: clamp(0.8rem, 2vw, 1.4rem); opacity: 0;
+  animation: gaviotaFly var(--gd) linear var(--gdelay) forwards;
+}
+@keyframes gaviotaFly {
+  0%   { left: 110%; top: var(--gy); opacity: 0; }
+  5%   { opacity: 1; } 95% { opacity: 1; }
+  100% { left: -10%; top: calc(var(--gy) - 3%); opacity: 0; }
+}
+
+#msg-panel {
+  position: absolute; bottom: 5.5%; left: 50%; transform: translateX(-50%);
+  z-index: 20; width: min(680px, 92vw); text-align: center; pointer-events: none;
+  opacity: 0; transition: opacity 2s ease;
+}
+#msg-panel.visible { opacity: 1; }
+.glass {
+  background: rgba(2, 8, 25, 0.38);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.07); border-radius: 0.9rem;
+  padding: clamp(1rem, 2.5vw, 1.8rem) clamp(1.2rem, 3vw, 2.4rem);
+  box-shadow: 0 0 50px rgba(249,216,122,0.06), inset 0 1px 0 rgba(255,255,255,0.06);
+}
+.deco-label {
+  font-family: 'Tenor Sans', sans-serif;
+  font-size: clamp(0.5rem, 1.1vw, 0.7rem);
+  letter-spacing: 0.45em; text-transform: uppercase;
+  color: #f9d87a; opacity: 0.75; margin-bottom: 0.9rem;
+}
+#nombre-text {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-style: italic; font-weight: 300; color: #fff;
+  text-shadow: 0 0 30px rgba(255,180,80,0.6);
+  display: block; min-height: 1.2em; margin-bottom: 0.5rem;
+}
+.divider { width: 46px; height: 1px; margin: 0 auto 0.8rem; background: linear-gradient(90deg, transparent, rgba(249,216,122,0.7), transparent); }
+#msg-text {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(0.85rem, 1.6vw, 1.15rem);
+  font-weight: 300; line-height: 1.8; color: rgba(255,255,255,0.88);
+  white-space: pre-line; display: block; min-height: 4em;
+}
+#cursor-blink {
+  display: inline-block; width: 2px; height: 0.95em;
+  background: #f9d87a; vertical-align: text-bottom;
+  margin-left: 2px; animation: blink 1s step-end infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+.divider-b { width: 70px; height: 1px; margin: 0.9rem auto 0; background: linear-gradient(90deg, transparent, rgba(249,216,122,0.35), transparent); }
+
+.sparkle { position: absolute; z-index: 15; pointer-events: none; opacity: 0; animation: spkUp var(--sd) ease-in forwards var(--sdelay); }
+@keyframes spkUp { 0% { opacity:0; transform:translateY(0) scale(0.7); } 18% { opacity:0.85; } 100% { opacity:0; transform:translateY(-140px) scale(1.1); } }
+</style>
+</head>
+<body>
+<div id="fade-overlay"></div>
+<div id="pantalla-inicial">
+  <div class="pi-title">Para Jenifer,<br>Que tengas bonoto dia mi amor</div>
+  <div class="pi-sub">Te ama · tu conejito &nbsp;✦&nbsp; Para siempre</div>
+  <button id="btn-inicio">Ver el amanecer ☀️</button>
+  <audio id="audio-olas" preload="auto"><source src="freesound_community-olas-59925.mp3" type="audio/mpeg"></audio>
+  <!-- Música andina peruana: flauta de pan / quena, libre de derechos -->
+  <audio id="audio-musica" preload="auto" loop>
+    <source src="https://github.com/Baque2005/public-files/raw/refs/heads/main/2025/Si%20supieras%20lo%20que%20siento%20con%20mirarte%20-%20Gonzalo%20%C3%81vila%20(Lyrics)%20-%20Oldtimes.mp3" type="audio/mpeg">
+  </audio>
+</div>
+
+<div id="scene">
+  <div id="sky"></div>
+  <canvas id="canvas-bg"></canvas>
+  <div id="horizon-glow"></div>
+
+  <div id="cliffs">
+    <svg id="cliff-svg" viewBox="0 0 1440 180" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="0,180 0,90 40,80 80,55 120,40 160,38 200,50 240,62 280,70 330,68 380,75 420,80 460,78 500,85 540,90 580,95 620,100 680,98 720,105 760,108 800,105 840,100 880,95 920,100 960,105 1000,110 1040,108 1080,112 1120,118 1160,122 1200,120 1260,125 1320,128 1380,130 1440,132 1440,180" fill="#141b22"/>
+      <polygon points="80,55 120,40 160,38 200,50 240,62 200,65 160,55 120,52" fill="#1a2430" opacity="0.6"/>
+      <rect x="310" y="60" width="12" height="10" fill="#1e2d3a"/>
+      <polygon points="310,60 322,60 316,53" fill="#253545"/>
+      <rect x="330" y="62" width="10" height="8" fill="#1e2d3a"/>
+      <polygon points="330,62 340,62 335,56" fill="#253545"/>
+      <rect x="350" y="64" width="11" height="9" fill="#1e2d3a"/>
+      <polygon points="350,64 361,64 355,57" fill="#253545"/>
+      <rect x="680" y="90" width="12" height="10" fill="#1e2d3a"/>
+      <polygon points="680,90 692,90 686,83" fill="#253545"/>
+      <rect x="700" y="92" width="10" height="8" fill="#1e2d3a"/>
+      <polygon points="700,92 710,92 705,85" fill="#253545"/>
+      <line x1="420" y1="78" x2="420" y2="68" stroke="#c0a060" stroke-width="1.5" opacity="0.7"/>
+      <circle cx="420" cy="67" r="2.5" fill="#f9d87a" opacity="0.7"/>
+      <line x1="480" y1="82" x2="480" y2="72" stroke="#c0a060" stroke-width="1.5" opacity="0.7"/>
+      <circle cx="480" cy="71" r="2.5" fill="#f9d87a" opacity="0.7"/>
+      <line x1="540" y1="88" x2="540" y2="78" stroke="#c0a060" stroke-width="1.5" opacity="0.7"/>
+      <circle cx="540" cy="77" r="2.5" fill="#f9d87a" opacity="0.7"/>
+      <line x1="600" y1="94" x2="600" y2="84" stroke="#c0a060" stroke-width="1.5" opacity="0.7"/>
+      <circle cx="600" cy="83" r="2.5" fill="#f9d87a" opacity="0.7"/>
+    </svg>
+  </div>
+
+  <div id="malecon"></div>
+  <div id="sea-wrapper">
+    <div id="sea-base"></div>
+    <div id="sun-reflection"></div>
+    <canvas id="canvas-waves"></canvas>
+  </div>
+  <div id="beach"></div>
+
+  <div class="boat" style="--bd:3.2s;--bs:55s;">
+    <svg width="60" height="28" viewBox="0 0 60 28" fill="none">
+      <path d="M5 22 Q30 28 55 22 L52 18 Q30 24 8 18Z" fill="#3a2a1a"/>
+      <rect x="27" y="6" width="2" height="14" fill="#8a6a4a"/>
+      <polygon points="29,6 29,14 40,10" fill="#d4b896" opacity="0.85"/>
+      <polygon points="27,7 27,13 18,10" fill="#c4a880" opacity="0.7"/>
+    </svg>
+  </div>
+  <div class="boat" style="--bd:2.8s;--bs:70s; bottom:34%; animation-delay:-20s;">
+    <svg width="42" height="20" viewBox="0 0 42 20" fill="none">
+      <path d="M3 16 Q21 20 39 16 L37 13 Q21 18 5 13Z" fill="#2a1f12"/>
+      <rect x="19" y="4" width="2" height="10" fill="#7a5a3a"/>
+      <polygon points="21,4 21,10 30,7" fill="#c4a070" opacity="0.8"/>
+    </svg>
+  </div>
+
+  <div id="msg-panel">
+    <div class="glass">
+      <div class="deco-label">✦ &nbsp; Chorrillos, Lima — Perú &nbsp; ✦</div>
+      <span id="nombre-text"></span>
+      <div class="divider"></div>
+      <span id="msg-text"></span><span id="cursor-blink"></span>
+      <div class="divider-b"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('btn-inicio').addEventListener('click', () => {
+  const audio = document.getElementById('audio-olas');
+  audio.volume = 0.28; audio.play().catch(()=>{});
+
+  // Música andina peruana: fade-in suave
+  const musica = document.getElementById('audio-musica');
+  musica.volume = 0;
+  musica.play().catch(()=>{});
+  let volM = 0;
+  const fadeMusic = setInterval(() => {
+    volM = Math.min(volM + 0.008, 0.5);
+    musica.volume = volM;
+    if (volM >= 0.5) clearInterval(fadeMusic);
+  }, 150);
+
+  const overlay = document.getElementById('fade-overlay');
+  overlay.style.opacity = '1'; overlay.style.pointerEvents = 'all';
+  setTimeout(() => {
+    document.getElementById('pantalla-inicial').style.display = 'none';
+    document.getElementById('scene').style.display = 'block';
+    overlay.style.opacity = '0'; overlay.style.pointerEvents = 'none';
+    setTimeout(iniciarAnimacion, 400);
+  }, 700);
+});
+
+function iniciarAnimacion() {
+  const sky = document.getElementById('sky');
+  const horizonGlow = document.getElementById('horizon-glow');
+  const seaBase = document.getElementById('sea-base');
+  const sunReflect = document.getElementById('sun-reflection');
+  const DAWN_DURATION = 28000;
+  let dawnStart = null;
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function lerpColor(r1,g1,b1, r2,g2,b2, t) {
+    return `rgb(${Math.round(lerp(r1,r2,t))},${Math.round(lerp(g1,g2,t))},${Math.round(lerp(b1,b2,t))})`;
+  }
+
+  function updateDawn(ts) {
+    if (!dawnStart) dawnStart = ts;
+    const t = Math.min((ts - dawnStart) / DAWN_DURATION, 1);
+    const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+    const skyBot = lerpColor(12,24,50, 255,140,60, ease);
+    const skyTop = lerpColor(1,2,15, 60,10,10, ease);
+    sky.style.background = `linear-gradient(to top, ${skyBot} 0%, ${skyTop} 100%)`;
+    const glowAlpha = ease * 0.7;
+    horizonGlow.style.background = `radial-gradient(ellipse 90% 100% at 50% 100%, rgba(255,160,40,${glowAlpha}) 0%, rgba(255,90,20,${glowAlpha*0.4}) 40%, transparent 80%)`;
+    const seaTop = lerpColor(26,72,128, 30,100,180, ease);
+    const seaBot = lerpColor(6,20,40, 10,40,80, ease);
+    seaBase.style.background = `linear-gradient(to top, ${seaBot} 0%, ${seaTop} 100%)`;
+    const reflW = Math.round(lerp(4, 90, ease));
+    const reflA = ease * 0.65;
+    sunReflect.style.width = reflW + 'px';
+    sunReflect.style.background = `linear-gradient(to bottom, rgba(255,210,60,0), rgba(255,210,60,${reflA}))`;
+    if (t < 1) requestAnimationFrame(updateDawn);
+  }
+  requestAnimationFrame(updateDawn);
+
+  const cvBg = document.getElementById('canvas-bg');
+  const ctxBg = cvBg.getContext('2d');
+  let W, H;
+  function resize() { W = cvBg.width = window.innerWidth; H = cvBg.height = window.innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+
+  const stars = Array.from({ length: 160 }, () => ({
+    x: Math.random(), y: Math.random() * 0.62,
+    r: Math.random() * 1.2 + 0.3,
+    tw: Math.random() * Math.PI * 2, ts: Math.random() * 0.035 + 0.008,
+  }));
+
+  function drawBg(ts) {
+    ctxBg.clearRect(0, 0, W, H);
+    const t = Math.min((performance.now() - (dawnStart||0)) / DAWN_DURATION, 1);
+    const starAlpha = Math.max(0, 1 - t * 2.5);
+    if (starAlpha > 0.01) {
+      for (const s of stars) {
+        s.tw += s.ts;
+        const a = starAlpha * (0.35 + 0.55 * Math.abs(Math.sin(s.tw)));
+        ctxBg.beginPath(); ctxBg.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+        ctxBg.fillStyle = '#fff'; ctxBg.globalAlpha = a; ctxBg.fill();
+      }
+      ctxBg.globalAlpha = 1;
+    }
+    const solT = Math.min(t * 1.3, 1);
+    const ease = solT < 0.5 ? 2*solT*solT : -1+(4-2*solT)*solT;
+    const sy = H * 1.15 - (H * 1.15 - H * 0.34) * ease;
+    const sunRadius = W < 600 ? 35 : 50;
+    const grad = ctxBg.createRadialGradient(W/2, sy, sunRadius*0.5, W/2, sy, sunRadius*4);
+    grad.addColorStop(0, 'rgba(255,220,80,0.45)'); grad.addColorStop(0.4, 'rgba(255,140,30,0.2)'); grad.addColorStop(1, 'rgba(255,80,0,0)');
+    ctxBg.beginPath(); ctxBg.arc(W/2, sy, sunRadius*4, 0, Math.PI * 2); ctxBg.fillStyle = grad; ctxBg.fill();
+    const sunGrad = ctxBg.createRadialGradient(W/2, sy, 0, W/2, sy, sunRadius);
+    sunGrad.addColorStop(0, '#fff9c4'); sunGrad.addColorStop(0.5, '#ffd740'); sunGrad.addColorStop(1, '#ff7043');
+    ctxBg.beginPath(); ctxBg.arc(W/2, sy, sunRadius, 0, Math.PI * 2);
+    ctxBg.fillStyle = sunGrad; ctxBg.shadowColor = '#ffb300'; ctxBg.shadowBlur = 40; ctxBg.fill(); ctxBg.shadowBlur = 0;
+    requestAnimationFrame(drawBg);
+  }
+  requestAnimationFrame(drawBg);
+
+  const cvW = document.getElementById('canvas-waves');
+  const ctxW = cvW.getContext('2d');
+  let wW, wH;
+  function resizeWaves() { wW = cvW.width = cvW.offsetWidth; wH = cvW.height = cvW.offsetHeight; }
+  resizeWaves(); window.addEventListener('resize', resizeWaves);
+  let waveTime = 0;
+  function drawWaves() {
+    ctxW.clearRect(0, 0, wW, wH);
+    for (let i = 0; i < 5; i++) {
+      const y = wH * (0.1 + i * 0.17), amp = 6 - i * 0.8, freq = 0.012 + i * 0.003;
+      const speed = 0.9 + i * 0.3, alpha = 0.06 + (5 - i) * 0.025;
+      ctxW.beginPath(); ctxW.moveTo(0, y);
+      for (let x = 0; x <= wW; x += 4) {
+        const yy = y + Math.sin(x * freq + waveTime * speed) * amp + Math.sin(x * freq * 0.6 + waveTime * speed * 0.7) * amp * 0.5;
+        ctxW.lineTo(x, yy);
+      }
+      ctxW.lineTo(wW, wH); ctxW.lineTo(0, wH); ctxW.closePath();
+      ctxW.fillStyle = `rgba(255,255,255,${alpha})`; ctxW.fill();
+      if (i === 4) {
+        ctxW.beginPath();
+        for (let x = 0; x <= wW; x += 4) ctxW.lineTo(x, y + Math.sin(x * freq + waveTime * speed) * amp);
+        ctxW.strokeStyle = 'rgba(255,255,255,0.18)'; ctxW.lineWidth = 2; ctxW.stroke();
+      }
+    }
+    waveTime += 0.02; requestAnimationFrame(drawWaves);
+  }
+  drawWaves();
+
+  const gContainer = document.getElementById('scene');
+  function spawnGaviota() {
+    const el = document.createElement('span'); el.className = 'gaviota';
+    const dur = (14 + Math.random() * 10).toFixed(1);
+    const delay = (Math.random() * 4).toFixed(1);
+    el.textContent = Math.random() > 0.5 ? '𝄐' : '⌒';
+    el.style.cssText = `--gy:${(10+Math.random()*30).toFixed(1)}%;--gd:${dur}s;--gdelay:${delay}s;font-size:${(0.6+Math.random()*0.8).toFixed(2)}rem;color:rgba(200,200,200,0.8);`;
+    gContainer.appendChild(el);
+    setTimeout(() => el.remove(), (parseFloat(dur) + parseFloat(delay) + 0.5) * 1000);
+  }
+  for (let i = 0; i < 5; i++) setTimeout(spawnGaviota, i * 2200);
+  setInterval(spawnGaviota, 5000);
+
+  const sparkles = ['✦','✧','·','°','*','✩'];
+  function spawnSparkle() {
+    const el = document.createElement('span'); el.className = 'sparkle';
+    const dur = (2.5 + Math.random() * 2.5).toFixed(2);
+    const delay = (Math.random() * 1).toFixed(2);
+    el.textContent = sparkles[Math.floor(Math.random() * sparkles.length)];
+    el.style.cssText = `left:${(10+Math.random()*80).toFixed(1)}%;bottom:${(20+Math.random()*30).toFixed(1)}%;--sd:${dur}s;--sdelay:${delay}s;font-size:${(0.5+Math.random()*0.7).toFixed(2)}rem;color:rgba(249,216,122,0.8);`;
+    gContainer.appendChild(el);
+    setTimeout(() => el.remove(), (parseFloat(dur) + parseFloat(delay) + 0.3) * 1000);
+  }
+  setInterval(spawnSparkle, 600);
+
+  const nombre = 'Conejita Linda Buenos Dias💖';
+const mensaje = `Buenos dias mi amor feliz viernes 🌄♥️,\n Esto no es por un motivo especial solo es para darte los buenos dias c:\n\nY para recordarte lo mucho que te amo\n Ahora no se por que cada que veo un amanecer, atardecer o solo el sol me acuerdo de ti y me pongo muy feliz y me pongo asonreir 🥰 \n Me tienes bien loquito por ti, no se que me hiciste pero me gusta mucho amarte 🫂♥️ \n Eres mi solecito iluminas mis mañanas con solo un mensaje y pensarte ☀️. \n\nQue tu día sea hermoso y bonito como tus ojitos y\ncomo este amanecer que hice para ti. 💕\n\n TE AMO MI NIÑA LINDAAA SOY TU FAN #1 ♥️ `;
+
+  const nombEl = document.getElementById('nombre-text');
+  const msgEl  = document.getElementById('msg-text');
+  const cursor = document.getElementById('cursor-blink');
+
+  function typewriter(el, text, baseSpeed, variance, callback) {
+    let i = 0;
+    function tick() {
+      if (i < text.length) {
+        el.textContent += text[i];
+        const ch = text[i++];
+        const delay = ch === '\n' ? 380 : '.!?,'.includes(ch) ? 160 : baseSpeed + Math.random() * variance;
+        setTimeout(tick, delay);
+      } else if (callback) { callback(); }
+    }
+    tick();
+  }
+
+  const panel = document.getElementById('msg-panel');
+
+  setTimeout(() => {
+    panel.classList.add('visible');
+    setTimeout(() => {
+      typewriter(nombEl, nombre, 120, 60, () => {
+        setTimeout(() => typewriter(msgEl, mensaje, 38, 20, () => {
+          // Texto terminado: ocultar cursor y luego desvanecer el panel
+          setTimeout(() => {
+            cursor.style.animation = 'none';
+            cursor.style.opacity = '0';
+          }, 1500);
+          setTimeout(() => {
+            panel.style.transition = 'opacity 3s ease';
+            panel.style.opacity = '0';
+          }, 5000);
+        }), 400);
+      });
+    }, 900);
+  }, 12000);
+}
+
+</script>
+</body>
+</html>
